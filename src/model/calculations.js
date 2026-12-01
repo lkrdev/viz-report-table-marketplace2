@@ -289,6 +289,9 @@ export function addSubTotals () {
                    ? Array.from({length: Math.min(Math.max(0, parsedDepth), Math.max(0, activeDims.length - 1))}, (_, i) => i + 1)
                    : (activeDims.length > 1 ? [Math.min(parsedDepth || 1, activeDims.length - 1)] : []));
 
+  this.subtotalDepths = depths;
+  this.subtotalActiveDims = activeDims;
+
   // Initialize row.sort to handle multiple subtotal depths
   this.data.forEach((row, i) => {
     if (row.type !== 'total' && row.type !== 'subtotal') {
@@ -349,6 +352,7 @@ export function addSubTotals () {
       var dims = subTotalGroup.join('|') ? subTotalGroup.join('|') : 'Others'
       subtotalRow.id = ['Subtotal', dims].join('|')
       subtotalRow.depthIndex = depthIndex;
+      subtotalRow.depth = depth;
 
       this.columns.forEach(column => {
         if (column.modelField.type === 'dimension') {
@@ -808,5 +812,139 @@ export function addVarianceColumns () {
 
   variance_colpairs.forEach(colpair => {
     this.createVarianceColumn(colpair)
+  })
+}
+
+/**
+ * Adds per-measure % of subtotal / total companion columns.
+ * Cells divide literally by the displayed subtotal/total cell value rather than
+ * client-resumming visible leaves so SQL GROUPING SETS, non-additive measures,
+ * and row-limited queries stay consistent with the displayed subtotal.
+ */
+export function addContributionColumns () {
+  this.hasContributionColumns = false
+  const baseCols = this.columns.filter(col => {
+    if (!col.modelField || col.modelField.type !== 'measure' || col.isVariance || col.isContribution) return false
+    const flag = this.config['contrib_pct|' + col.modelField.name]
+    return flag === true || flag === 'true'
+  })
+  if (baseCols.length === 0) return
+
+  const depths = this.subtotalDepths || []
+  const rawDepth = this.config.contributionDepth
+  const mode = (rawDepth !== undefined && rawDepth !== null && rawDepth !== '')
+    ? String(rawDepth)
+    : (this.hasSubtotals && depths.length > 0 ? String(depths[0]) : 'total')
+  this.contributionDepth = mode
+  const targetDepth = (mode === 'total' || mode === 'parent') ? null : parseInt(mode, 10)
+  const targetDepthIdx = targetDepth !== null ? depths.indexOf(targetDepth) : -1
+  const totalsRow = this.data.find(r => r.type === 'total') || null
+
+  const findAncestorSubtotal = (row, startDepthIdx) => {
+    for (let d = startDepthIdx; d >= 0; d--) {
+      const sortObj = row.sort && row.sort.find(s => s.name === 'subtotal_' + d)
+      const subRow = sortObj !== undefined ? this.subtotalRows[d]?.[sortObj.value] : undefined
+      if (subRow) return subRow
+    }
+    return null
+  }
+
+  const resolvePct = (row, colId) => {
+    const val = row.data[colId]?.value
+    if (!Number.isFinite(val)) return null
+    const ratioOf = denomRow => {
+      const denom = denomRow?.data?.[colId]?.value
+      return (Number.isFinite(denom) && denom !== 0) ? val / denom : null
+    }
+
+    if (mode === 'total') return ratioOf(totalsRow)
+    if (!this.hasSubtotals || depths.length === 0) return null
+
+    if (mode === 'parent') {
+      if (row.type === 'total') return val !== 0 ? 1 : null
+      if (row.type === 'subtotal') {
+        if (row.depthIndex === 0) return totalsRow ? ratioOf(totalsRow) : (val !== 0 ? 1 : null)
+        return ratioOf(findAncestorSubtotal(row, row.depthIndex - 1))
+      }
+      return ratioOf(findAncestorSubtotal(row, depths.length - 1))
+    }
+
+    if (targetDepthIdx === -1) return null
+    if (row.type === 'total' || (row.type === 'subtotal' && row.depth < targetDepth)) return null
+    if (row.type === 'subtotal' && row.depth === targetDepth) return val !== 0 ? 1 : null
+    return ratioOf(findAncestorSubtotal(row, targetDepthIdx))
+  }
+
+  baseCols.forEach(baseCol => {
+    const id = ['$$$_contrib_$$$', baseCol.id].join('|')
+    const column = new Column(id, this, baseCol.modelField)
+    const customPos = this.allowMeasureOrder && this.config.columnOrder && this.config.columnOrder[id]
+    Object.assign(column, {
+      isContribution: true,
+      idx: baseCol.idx + 3,
+      pos: typeof customPos !== 'undefined' ? customPos : baseCol.pos + 3,
+      unit: '%',
+      hide: false,
+      pivoted: baseCol.pivoted,
+      isRowTotal: baseCol.isRowTotal,
+      super: baseCol.super,
+      subtotal: baseCol.subtotal,
+      pivot_key: baseCol.pivot_key,
+      pivot_index: baseCol.pivot_index,
+    })
+
+    const sortCopy = clone(baseCol.sort)
+    const posSort = sortCopy.find(s => s.name === 'column.pos' || s.name === 'measure_idx')
+    if (posSort) {
+      posSort.value = column.pos
+    }
+    column.sort = [...sortCopy, { name: 'contribution_pct', value: 3 }]
+
+    this.headers.forEach((header, i) => {
+      const srcLevel = baseCol.levels[i]
+      switch (header.type) {
+        case 'pivot0':
+        case 'pivot1':
+          column.levels[i] = new HeaderCell({
+            column,
+            type: header.type,
+            label: srcLevel ? srcLevel.label : null,
+            modelField: srcLevel ? srcLevel.modelField : { label: '' },
+            pivotData: srcLevel ? srcLevel.pivotData : {},
+          })
+          break
+        case 'heading':
+          column.levels[i] = new HeaderCell({ column, type: 'heading', modelField: baseCol.modelField })
+          break
+        case 'field':
+          column.levels[i] = new HeaderCell({ column, type: 'field', modelField: baseCol.modelField })
+          break
+      }
+    })
+
+    this.columns.push(column)
+    this.hasContributionColumns = true
+
+    this.data.forEach(row => {
+      const pct = resolvePct(row, baseCol.id)
+      const cell_style = ['numeric', 'measure', 'contribution', 'contributionPercent']
+      if (row.type === 'total' || row.type === 'subtotal') cell_style.push('total')
+      if (row.type === 'subtotal') cell_style.push('subtotal')
+
+      if (pct === null || !Number.isFinite(pct)) {
+        const cell = new DataCell({ value: null, cell_style, colid: id, rowid: row.id })
+        cell.rendered = ''
+        row.data[id] = cell
+      } else {
+        if (pct < 0) cell_style.push('negative')
+        row.data[id] = new DataCell({
+          value: pct,
+          rendered: SSF.format('#0.0%', pct),
+          cell_style,
+          colid: id,
+          rowid: row.id,
+        })
+      }
+    })
   })
 }

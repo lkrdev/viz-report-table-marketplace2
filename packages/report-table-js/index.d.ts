@@ -12,6 +12,8 @@ export interface VisConfig {
   allowSubtotalToggle?: boolean;
   hideSubtotals?: boolean;
   subtotalDepth?: string | number;
+  contributionDepth?: string | number;
+  allowContributionDepthToggle?: boolean;
   subtotalStyle?: string;
   subtotal_style?: string;
   subtotalsOnTop?: boolean;

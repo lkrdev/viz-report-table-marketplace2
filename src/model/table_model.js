@@ -27,7 +27,8 @@ import {
   addColumnSubTotals,
   calculateVariance,
   createVarianceColumn,
-  addVarianceColumns
+  addVarianceColumns,
+  addContributionColumns
 } from './calculations'
 
 import {
@@ -68,6 +69,9 @@ class VisPluginTableModel {
     this.data = []
     this.subtotals_data = {}
     this.subtotalRows = {}
+    this.subtotalDepths = []
+    this.subtotalActiveDims = []
+    this.hasContributionColumns = false
 
     this.transposed_headers = []
     this.transposed_columns = []
@@ -140,6 +144,7 @@ class VisPluginTableModel {
     if (this.addRowSubtotals) { this.addSubTotals() }
     if (this.addColSubtotals && this.pivot_fields.length === 2) { this.addColumnSubTotals() }
     if (this.variances) { this.addVarianceColumns() }
+    this.addContributionColumns()
 
     this.hideZeroColumns()
 
@@ -1035,7 +1040,7 @@ class VisPluginTableModel {
           }
           var posSort = col.sort && col.sort.find(s => s.name === 'column.pos' || s.name === 'measure_idx')
           if (posSort) posSort.value = col.pos
-          if (groupType === 'measure' && !col.isVariance && col.modelField && col.modelField.name) {
+          if (groupType === 'measure' && !col.isVariance && !col.isContribution && col.modelField && col.modelField.name) {
             col_order[col.modelField.name] = Math.floor(col.pos / 10) * 10
           }
           col_order[col.id] = col.pos
@@ -1113,7 +1118,8 @@ Object.assign(
     addColumnSubTotals,
     calculateVariance,
     createVarianceColumn,
-    addVarianceColumns
+    addVarianceColumns,
+    addContributionColumns
   },
   {
     compareSortArrays,

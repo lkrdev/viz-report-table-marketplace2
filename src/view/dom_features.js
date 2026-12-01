@@ -379,6 +379,63 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     ]);
   }
 
+  if (config.allowContributionDepthToggle && dataTable.hasContributionColumns && dataTable.hasSubtotals) {
+    const controlId = "contributionDepthControl";
+    activeBtnIds.add(controlId);
+    let wrap = visContainerSelection.select("#" + controlId);
+    if (wrap.empty()) {
+      wrap = visContainerSelection.append("div");
+    }
+    wrap.attr("class", "vis-action-btn").attr("id", controlId).attr("title", "Contribution base level").text("");
+    Object.entries({
+      ...baseActionBtnStyle,
+      "width": "auto",
+      "max-width": "195px",
+      "border-radius": "16px",
+      "padding": "0 10px 0 9px",
+      "gap": "4px",
+      "box-shadow": "0 2px 4px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.06)",
+    }).forEach(([k, v]) => wrap.style(k, v));
+    wrap.style("top", "10px").style("right", nextRightOffset());
+
+    wrap.append("span")
+      .attr("style", "font-size:11px;font-weight:700;color:#666;user-select:none")
+      .text("%");
+
+    const options = [];
+    if (dataTable.hasTotals) options.push({ label: "Grand Total", value: "total" });
+    options.push({ label: "Parent Subtotal", value: "parent" });
+    (dataTable.subtotalDepths || []).forEach(depth => {
+      const dim = (dataTable.subtotalActiveDims || [])[depth - 1];
+      if (dim) {
+        options.push({ label: config["label|" + dim.name] || dim.label, value: String(depth) });
+      }
+    });
+
+    const selectEl = wrap.append("select")
+      .attr("id", "contributionDepthSelect")
+      .attr("aria-label", "Contribution base level")
+      .attr("style", "appearance:none;-webkit-appearance:none;background:transparent;border:none;outline:none;color:#333;font-size:12px;font-weight:500;font-family:Open Sans,Helvetica,Arial,sans-serif;padding-right:14px;cursor:pointer;max-width:145px;text-overflow:ellipsis");
+
+    options.forEach(opt => {
+      selectEl.append("option").attr("value", opt.value).text(opt.label);
+    });
+    if (selectEl.node()) selectEl.node().value = dataTable.contributionDepth || "total";
+
+    selectEl.on("change", () => {
+      const nextDepth = selectEl.node()?.value;
+      if (updateConfig && nextDepth !== undefined) updateConfig({ contributionDepth: nextDepth });
+      if (redraw && !element._isReactManaged) redraw();
+    });
+
+    addStrokeSvg(wrap, [["polyline", { points: "6 9 12 15 18 9" }]])
+      .attr("width", "12")
+      .attr("height", "12")
+      .style("position", "absolute")
+      .style("right", "9px")
+      .style("pointer-events", "none");
+  }
+
   visContainerSelection.selectAll(".vis-action-btn").each(function() {
     if (!activeBtnIds.has(this.id)) d3.select(this).remove();
   });
@@ -395,7 +452,8 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
       const style = document.createElement("style");
       style.id = "reportTableActionBtnStyle";
       style.textContent = `
-        #visContainer:hover .vis-action-btn {
+        #visContainer:hover .vis-action-btn,
+        #visContainer:focus-within .vis-action-btn {
           visibility: visible !important;
         }
         
