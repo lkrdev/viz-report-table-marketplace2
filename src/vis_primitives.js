@@ -235,6 +235,7 @@ class Column {
     this.unit = modelField.unit || ''
     this.hide = modelField.hide || false
     this.isVariance = false
+    this.isContribution = false
     this.variance_type = null
     this.pivoted = false
     this.isRowTotal = false
@@ -306,6 +307,10 @@ class Column {
           }
         }
     
+        if (this.isContribution) {
+          label = label + ' %'
+        }
+
         if (typeof this.vis.useViewName !== 'undefined' && this.vis.useViewName) {
           label = [this.modelField.view, label].join(' ') 
         }

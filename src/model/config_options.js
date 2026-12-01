@@ -136,6 +136,14 @@ export const tableModelCoreOptions = {
     default: false,
     order: 2.1,
   },
+  allowContributionDepthToggle: {
+    section: "Table",
+    type: "boolean",
+    label: "Allow Contribution Level Picker",
+    hidden: true,
+    default: false,
+    order: 2.26,
+  },
   subtotalStyle: {
     section: "Table",
     type: "string",
@@ -394,7 +402,34 @@ export function getConfigOptions() {
     default: "(all)",
     order: 2.2,
   }
-  ;['allowSubtotalToggle', 'subtotalStyle', 'subtotalsOnTop', 'genericLabelForSubtotals', 'arrowStyle', 'startFolded'].forEach(k => { newOptions[k].hidden = hideSubtotalOptions })
+
+  const contribution_options = [{ 'Grand Total': 'total' }]
+  if (this.config.rowSubtotals && this.dimensions.length > 1) {
+    contribution_options.push({ 'Parent Subtotal': 'parent' })
+    const activeDims = this.subtotalActiveDims || this.dimensions.filter(d => !d.isNull && !this.config['hide|' + d.name] && this.config['style|' + d.name] !== 'hide')
+    const depthsForOptions = (this.subtotalDepths && this.subtotalDepths.length > 0)
+      ? this.subtotalDepths
+      : Array.from({ length: Math.max(0, activeDims.length - 1) }, (_, idx) => idx + 1)
+    depthsForOptions.forEach(depth => {
+      const dim = activeDims[depth - 1]
+      if (dim) {
+        const opt = {}
+        opt[this.config['label|' + dim.name] || dim.label] = String(depth)
+        contribution_options.push(opt)
+      }
+    })
+  }
+  newOptions['contributionDepth'] = {
+    section: "Table",
+    type: "string",
+    label: "Contribution Level",
+    display: "select",
+    values: contribution_options,
+    hidden: !this.config.rowSubtotals && !this.hasTotals,
+    default: this.config.rowSubtotals ? "1" : "total",
+    order: 2.25,
+  }
+  ;['allowSubtotalToggle', 'allowContributionDepthToggle', 'subtotalStyle', 'subtotalsOnTop', 'genericLabelForSubtotals', 'arrowStyle', 'startFolded'].forEach(k => { newOptions[k].hidden = hideSubtotalOptions })
 
   this.measures.forEach((measure, i) => {
     newOptions['label|' + measure.name] = {
@@ -519,6 +554,15 @@ export function getConfigOptions() {
       default: false,
       order: 100 + i * 10 + 8,
     }
+
+    newOptions['contrib_pct|' + measure.name] = {
+      section: 'Measures',
+      type: 'boolean',
+      label: 'Share %',
+      display_size: 'third',
+      default: false,
+      order: 100 + i * 10 + 9,
+    }
   })
   return newOptions
 }
@@ -545,7 +589,7 @@ export function validateConfig() {
 
     if (option[0].split('|').length === 2) {
       var [field_option, field_name] = option[0].split('|')
-      if (['label', 'heading', 'hide', 'style', 'switch', 'var_num', 'var_pct', 'comparison'].includes(field_option)) {
+      if (['label', 'heading', 'hide', 'style', 'switch', 'var_num', 'var_pct', 'comparison', 'contrib_pct'].includes(field_option)) {
         var keep_option = false
         this.dimensions.forEach(dimension => {
           if (dimension.name === field_name) { keep_option = true }

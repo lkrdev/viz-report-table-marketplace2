@@ -110,7 +110,7 @@ const visPlugin = {
     const updateConfig = newConfig => {
       Object.assign(config, newConfig)
       skipLookerEcho()
-      if ('hideSubtotals' in newConfig) {
+      if ('hideSubtotals' in newConfig || 'contributionDepth' in newConfig) {
         Object.assign(dataTable, new VisPluginTableModel(data, queryResponse, config))
       }
       trigger('updateConfig', [newConfig])
