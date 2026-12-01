@@ -2,49 +2,14 @@
 import { VisPluginTableModel } from '../src/vis_table_plugin';
 import { INDEX_COLUMN } from '../src/constants';
 
-const makeField = (name, label, extra = {}) => ({
-  name,
-  label,
-  label_short: label,
-  type: 'string',
-  is_numeric: false,
-  ...extra,
-});
+const makeField = (name, label, extra = {}) => ({ name, label, label_short: label, type: 'string', is_numeric: false, ...extra });
+const makeMeasure = (name, label, extra = {}) => ({ name, label, label_short: label, type: 'sum', is_numeric: true, value_format: '#,##0', ...extra });
 
-const makeMeasure = (name, label, extra = {}) => ({
-  name,
-  label,
-  label_short: label,
-  type: 'sum',
-  is_numeric: true,
-  value_format: '#,##0',
-  ...extra,
-});
-
-const makeResponse = ({
-  dimensions = [],
-  measures = [],
-  pivots = [],
-  pivotFields = [],
-  sorts = [],
-  totals_data,
-  subtotals_data,
-  subtotal_sets,
-  truncated,
-  has_row_totals = false,
-}) => ({
-  fields: {
-    dimension_like: dimensions,
-    measure_like: measures,
-    pivots: pivotFields,
-  },
+const makeResponse = ({ dimensions = [], measures = [], pivots = [], pivotFields = [], sorts = [], ...rest }) => ({
+  fields: { dimension_like: dimensions, measure_like: measures, pivots: pivotFields },
   pivots,
   sorts,
-  ...(totals_data !== undefined ? { totals_data } : {}),
-  ...(subtotals_data !== undefined ? { subtotals_data } : {}),
-  ...(subtotal_sets !== undefined ? { subtotal_sets } : {}),
-  ...(truncated !== undefined ? { truncated } : {}),
-  has_row_totals,
+  ...rest,
 });
 
 describe('calculations.js baseline coverage', () => {
@@ -238,12 +203,11 @@ describe('calculations.js baseline coverage', () => {
       makeField('sales.year', 'Year'),
       makeField('sales.quarter', 'Quarter'),
     ];
-    const pivots = [
-      { key: '2025|Q1', data: { 'sales.year': '2025', 'sales.quarter': 'Q1' }, sort_values: { 'sales.year': '2025', 'sales.quarter': 'Q1' }, is_total: false },
-      { key: '2025|Q2', data: { 'sales.year': '2025', 'sales.quarter': 'Q2' }, sort_values: { 'sales.year': '2025', 'sales.quarter': 'Q2' }, is_total: false },
-      { key: '2026|Q1', data: { 'sales.year': '2026', 'sales.quarter': 'Q1' }, sort_values: { 'sales.year': '2026', 'sales.quarter': 'Q1' }, is_total: false },
-      { key: '2026|Q2', data: { 'sales.year': '2026', 'sales.quarter': 'Q2' }, sort_values: { 'sales.year': '2026', 'sales.quarter': 'Q2' }, is_total: false },
-    ];
+    const pivots = ['2025|Q1', '2025|Q2', '2026|Q1', '2026|Q2'].map(key => {
+      const [year, quarter] = key.split('|');
+      const data = { 'sales.year': year, 'sales.quarter': quarter };
+      return { key, data, sort_values: data, is_total: false };
+    });
     const rows = [
       {
         'sales.region': { value: 'North' },
@@ -263,14 +227,7 @@ describe('calculations.js baseline coverage', () => {
         pivotFields,
         pivots,
         sorts: [{ name: 'sales.quarter', desc: true }],
-        totals_data: {
-          'sales.revenue': {
-            '2025|Q1': { value: 100 },
-            '2025|Q2': { value: 150 },
-            '2026|Q1': { value: 200 },
-            '2026|Q2': { value: 250 },
-          },
-        },
+        totals_data: { 'sales.revenue': rows[0]['sales.revenue'] },
       });
 
       const model = new VisPluginTableModel(rows, qr, {
@@ -386,10 +343,7 @@ describe('calculations.js baseline coverage', () => {
         makeMeasure('sales.target', 'Target', { value_format: '$#,##0' }),
       ];
       const pivotFields = [makeField('sales.year', 'Year')];
-      const pivots = [
-        { key: '2025', data: { 'sales.year': '2025' }, sort_values: { 'sales.year': '2025' }, is_total: false },
-        { key: '2026', data: { 'sales.year': '2026' }, sort_values: { 'sales.year': '2026' }, is_total: false },
-      ];
+      const pivots = ['2025', '2026'].map(key => ({ key, data: { 'sales.year': key }, sort_values: { 'sales.year': key }, is_total: false }));
       const rows = [
         {
           'sales.region': { value: 'North' },
