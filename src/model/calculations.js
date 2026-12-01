@@ -932,8 +932,7 @@ export function addContributionColumns () {
       if (row.type === 'subtotal') cell_style.push('subtotal')
 
       if (pct === null || !Number.isFinite(pct)) {
-        const cell = new DataCell({ value: 0, rendered: '', cell_style, colid: id, rowid: row.id })
-        cell.value = null
+        const cell = new DataCell({ value: null, cell_style, colid: id, rowid: row.id })
         cell.rendered = ''
         row.data[id] = cell
       } else {

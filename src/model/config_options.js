@@ -406,7 +406,9 @@ export function getConfigOptions() {
   const contribution_options = [{ 'Grand Total': 'total' }]
   if (this.config.rowSubtotals && this.dimensions.length > 1) {
     contribution_options.push({ 'Parent Subtotal': 'parent' })
-    const activeDims = this.subtotalActiveDims || this.dimensions.filter(d => !d.isNull && !this.config['hide|' + d.name] && this.config['style|' + d.name] !== 'hide')
+    const activeDims = (this.subtotalActiveDims && this.subtotalActiveDims.length > 0)
+      ? this.subtotalActiveDims
+      : this.dimensions.filter(d => !d.isNull && !this.config['hide|' + d.name] && this.config['style|' + d.name] !== 'hide')
     const depthsForOptions = (this.subtotalDepths && this.subtotalDepths.length > 0)
       ? this.subtotalDepths
       : Array.from({ length: Math.max(0, activeDims.length - 1) }, (_, idx) => idx + 1)

@@ -422,9 +422,9 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     });
     if (selectEl.node()) selectEl.node().value = dataTable.contributionDepth || "total";
 
-    selectEl.on("change", function() {
-      const nextDepth = this.value;
-      if (updateConfig) updateConfig({ contributionDepth: nextDepth });
+    selectEl.on("change", () => {
+      const nextDepth = selectEl.node()?.value;
+      if (updateConfig && nextDepth !== undefined) updateConfig({ contributionDepth: nextDepth });
       if (redraw && !element._isReactManaged) redraw();
     });
 

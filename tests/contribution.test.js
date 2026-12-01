@@ -192,6 +192,13 @@ describe('Per-measure % of subtotal contribution columns', () => {
     });
     expect(hiddenModel.hasSubtotals).toBe(false);
     expect(hiddenModel.data.find(r => r.id === 'North|USA|A').data[contribId].rendered).toBe('');
+    // Config options still retain active dimension levels when subtotals are temporarily hidden
+    expect(hiddenModel.getConfigOptions().contributionDepth.values).toEqual([
+      { 'Grand Total': 'total' },
+      { 'Parent Subtotal': 'parent' },
+      { Region: '1' },
+      { Country: '2' },
+    ]);
   });
 
   it('supports pivoted measures, drag-reordering with moveColumns, config options, and validateConfig cleanup', () => {
