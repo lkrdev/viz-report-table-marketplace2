@@ -835,6 +835,7 @@ export function addContributionColumns () {
   const mode = (rawDepth !== undefined && rawDepth !== null && rawDepth !== '')
     ? String(rawDepth)
     : (this.hasSubtotals && depths.length > 0 ? String(depths[0]) : 'total')
+  this.contributionDepth = mode
   const targetDepth = (mode === 'total' || mode === 'parent') ? null : parseInt(mode, 10)
   const targetDepthIdx = targetDepth !== null ? depths.indexOf(targetDepth) : -1
   const totalsRow = this.data.find(r => r.type === 'total') || null
@@ -877,21 +878,20 @@ export function addContributionColumns () {
   baseCols.forEach(baseCol => {
     const id = ['$$$_contrib_$$$', baseCol.id].join('|')
     const column = new Column(id, this, baseCol.modelField)
-    column.isContribution = true
-    column.idx = baseCol.idx + 3
-    column.pos = baseCol.pos + 3
-    column.unit = '%'
-    column.hide = false
-    column.pivoted = baseCol.pivoted
-    column.isRowTotal = baseCol.isRowTotal
-    column.super = baseCol.super
-    column.subtotal = baseCol.subtotal
-    column.pivot_key = baseCol.pivot_key
-    column.pivot_index = baseCol.pivot_index
-
-    if (this.allowMeasureOrder && this.config.columnOrder && typeof this.config.columnOrder[column.id] !== 'undefined') {
-      column.pos = this.config.columnOrder[column.id]
-    }
+    const customPos = this.allowMeasureOrder && this.config.columnOrder && this.config.columnOrder[id]
+    Object.assign(column, {
+      isContribution: true,
+      idx: baseCol.idx + 3,
+      pos: typeof customPos !== 'undefined' ? customPos : baseCol.pos + 3,
+      unit: '%',
+      hide: false,
+      pivoted: baseCol.pivoted,
+      isRowTotal: baseCol.isRowTotal,
+      super: baseCol.super,
+      subtotal: baseCol.subtotal,
+      pivot_key: baseCol.pivot_key,
+      pivot_index: baseCol.pivot_index,
+    })
 
     const sortCopy = clone(baseCol.sort)
     const posSort = sortCopy.find(s => s.name === 'column.pos' || s.name === 'measure_idx')

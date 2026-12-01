@@ -7,6 +7,7 @@ A table visualization for single-page summary reports in Looker, built for PDF e
 ## Features
 
 - Quick variance calculations
+- Per-measure `% of Subtotal` and `% of Total` contribution columns across flat, collapsed, and pivoted tables
 - Row and column subtotals across up to two pivot levels, using Looker query subtotals when available or calculating them in the browser
 - Header rows on non-pivoted tables
 - Column ordering by pivot value or measure, plus drag-and-drop column reordering for dimensions and measures on flat and pivoted tables
@@ -20,6 +21,7 @@ A table visualization for single-page summary reports in Looker, built for PDF e
 
 ## Recent updates
 
+- Per-measure **Share %** contribution columns (**Measures** tab) with a selectable **Contribution Level** (`Grand Total`, `Parent Subtotal`, or any active subtotal dimension level) and an opt-in floating hover picker (**Allow Contribution Level Picker**) in the **Table** tab.
 - Per-user table and filter state persistence in the Looker Extension build (**Allow User Edits** and **Save and Apply User Filter State** in the **Theme** tab), with a floating **Reset Edits** button on hover.
 - Drag-and-drop header reordering toggles (**Reorder Dimensions** and **Reorder Measures**) in the **Theme** tab for flat and pivoted tables.
 - Optional floating Sigma (`Σ`) button on hover (**Allow Subtotal Toggle**) to show or hide row subtotals without re-running the query.
@@ -108,6 +110,10 @@ Multi-level hierarchies like Country > State > Category normally repeat parent v
 In the **Table** tab, set **Subtotal Style** to `Simple` for a multi-column layout with subtotal rows, or `Collapsed` to fold dimensions into one column with combined headers (for example, `Country / State / Category`) and depth classes (`subtotal-collapsed-0`, `subtotal-collapsed-1`, and so on). Turn on **Start Collapsed** to fold subtotal groups on initial load, and use **Arrow Style** to switch row indicators between `▲` / `▼` (`Arrows`) and `[-]` / `[+]` (`+/-`).
 
 When **Row Subtotals** is on, enabling **Allow Subtotal Toggle** adds a floating Sigma (`Σ`) button in the top-right corner on hover so viewers can hide or show subtotal rows without re-running the query. Turning **Allow Subtotal Toggle** off ignores any hidden state and shows row subtotals again.
+
+To show subtotal or grand-total contribution percentages on selective measures, enable **Share %** under each desired field in the **Measures** tab and choose the denominator in **Table > Contribution Level**: `Grand Total`, `Parent Subtotal` (every row divided by its immediate parent subtotal), or any active subtotal dimension level (fixing that level at `100.0%` and showing deeper rows as shares of it). Cells divide directly by the displayed subtotal or total value (using Looker query subtotals when present or client subtotals otherwise) so non-additive metrics and row-limited queries stay consistent with the table, and companion columns carry into Excel exports automatically. Enabling **Allow Contribution Level Picker** in the **Table** tab adds a floating `%` dropdown to the top-right hover action bar so viewers can switch levels live (and persists their selection per user in the Looker Extension when **Allow User Edits** is enabled).
+
+![Subtotal Contribution Columns](assets/contribution_columns.png)
 
 In the **Theme** tab, **Reorder Dimensions** (off by default) and **Reorder Measures** (on by default) control drag-and-drop column reordering within each group. Dimensions can be reordered when **Row Subtotals** is off. Measures can be reordered on both flat and pivoted tables, and moving a measure on a pivoted table updates its position across every pivot group.
 

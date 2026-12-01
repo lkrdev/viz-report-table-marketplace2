@@ -399,10 +399,7 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     wrap.style("top", "10px").style("right", nextRightOffset());
 
     wrap.append("span")
-      .style("font-size", "11px")
-      .style("font-weight", "700")
-      .style("color", "#666")
-      .style("user-select", "none")
+      .attr("style", "font-size:11px;font-weight:700;color:#666;user-select:none")
       .text("%");
 
     const options = [];
@@ -415,33 +412,15 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
       }
     });
 
-    const activeVal = (config.contributionDepth !== undefined && config.contributionDepth !== null && config.contributionDepth !== "")
-      ? String(config.contributionDepth)
-      : (dataTable.subtotalDepths && dataTable.subtotalDepths.length > 0 ? String(dataTable.subtotalDepths[0]) : "total");
-
     const selectEl = wrap.append("select")
       .attr("id", "contributionDepthSelect")
-      .attr("aria-label", "Contribution base level");
-    Object.entries({
-      "appearance": "none",
-      "-webkit-appearance": "none",
-      "background": "transparent",
-      "border": "none",
-      "outline": "none",
-      "color": "#333",
-      "font-size": "12px",
-      "font-weight": "500",
-      "font-family": "Open Sans, Helvetica, Arial, sans-serif",
-      "padding-right": "14px",
-      "cursor": "pointer",
-      "max-width": "145px",
-      "text-overflow": "ellipsis",
-    }).forEach(([k, v]) => selectEl.style(k, v));
+      .attr("aria-label", "Contribution base level")
+      .attr("style", "appearance:none;-webkit-appearance:none;background:transparent;border:none;outline:none;color:#333;font-size:12px;font-weight:500;font-family:Open Sans,Helvetica,Arial,sans-serif;padding-right:14px;cursor:pointer;max-width:145px;text-overflow:ellipsis");
 
     options.forEach(opt => {
       selectEl.append("option").attr("value", opt.value).text(opt.label);
     });
-    if (selectEl.node()) selectEl.node().value = activeVal;
+    if (selectEl.node()) selectEl.node().value = dataTable.contributionDepth || "total";
 
     selectEl.on("change", function() {
       const nextDepth = this.value;
