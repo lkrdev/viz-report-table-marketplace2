@@ -252,12 +252,14 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
   const activeBtnIds = new Set();
   const step = ACTION_BUTTON_SIZE + ACTION_BUTTON_SPACING;
   let buttonCount = 0;
-  const nextOffset = () => (RIGHT_OFFSET_BASE + (buttonCount++) * step) + "px";
-  const placeBtn = (el) => el
-    .style("top", isBottom ? null : "10px")
-    .style("bottom", isBottom ? "14px" : null)
-    .style("left", isLeft ? nextOffset() : null)
-    .style("right", isLeft ? null : nextOffset());
+  const placeBtn = (el) => {
+    const offset = (RIGHT_OFFSET_BASE + (buttonCount++) * step) + "px";
+    return el
+      .style("top", isBottom ? null : "10px")
+      .style("bottom", isBottom ? "14px" : null)
+      .style("left", isLeft ? offset : null)
+      .style("right", isLeft ? null : offset);
+  };
   const addBtn = (id, title, onClick) => {
     activeBtnIds.add(id);
     let btn = visContainerSelection.select("#" + id);
