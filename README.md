@@ -115,7 +115,7 @@ To show subtotal or grand-total contribution percentages on selective measures, 
 
 ![Subtotal Contribution Columns](assets/contribution_columns.png)
 
-In the **Theme** tab, **Reorder Dimensions** (off by default) and **Reorder Measures** (on by default) control drag-and-drop column reordering within each group. Dimensions can be reordered when **Row Subtotals** is off. Measures can be reordered on both flat and pivoted tables, and moving a measure on a pivoted table updates its position across every pivot group.
+In the **Theme** tab, **Action Bar Position** moves the floating hover action bar (Download, Subtotals, Expand/Collapse, and `%` Contribution Level picker) from its default `Top Right` corner to `Bottom Right` or `Bottom Left` so top-right column headers remain unobstructed for sorting and dragging. **Reorder Dimensions** (off by default) and **Reorder Measures** (on by default) control drag-and-drop column reordering within each group. Dimensions can be reordered when **Row Subtotals** is off. Measures can be reordered on both flat and pivoted tables, and moving a measure on a pivoted table updates its position across every pivot group.
 
 When running the Looker Extension visualization, two extra options appear at the bottom of the **Theme** tab:
 

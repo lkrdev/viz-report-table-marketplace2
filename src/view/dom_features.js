@@ -246,11 +246,18 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     "box-shadow": "0 2px 4px rgba(0, 0, 0, 0.1)"
   }
 
+  const isBottom = config.actionBarPosition === "bottom_right" || config.actionBarPosition === "bottom_left";
+  const isLeft = config.actionBarPosition === "bottom_left";
   const visContainerSelection = d3.select(element).select("#visContainer");
   const activeBtnIds = new Set();
   const step = ACTION_BUTTON_SIZE + ACTION_BUTTON_SPACING;
   let buttonCount = 0;
-  const nextRightOffset = () => (RIGHT_OFFSET_BASE + (buttonCount++) * step) + "px";
+  const nextOffset = () => (RIGHT_OFFSET_BASE + (buttonCount++) * step) + "px";
+  const placeBtn = (el) => el
+    .style("top", isBottom ? null : "10px")
+    .style("bottom", isBottom ? "14px" : null)
+    .style("left", isLeft ? nextOffset() : null)
+    .style("right", isLeft ? null : nextOffset());
   const addBtn = (id, title, onClick) => {
     activeBtnIds.add(id);
     let btn = visContainerSelection.select("#" + id);
@@ -259,7 +266,7 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     }
     btn.attr("class", "vis-action-btn").attr("id", id).attr("title", title).text("");
     Object.entries(baseActionBtnStyle).forEach(([k, v]) => btn.style(k, v));
-    btn.style("top", "10px").style("right", nextRightOffset());
+    placeBtn(btn);
     btn.on("click", () => onClick(btn));
     return btn;
   };
@@ -402,7 +409,7 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
       "gap": "4px",
       "box-shadow": "0 2px 4px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.06)",
     }).forEach(([k, v]) => wrap.style(k, v));
-    wrap.style("top", "10px").style("right", nextRightOffset());
+    placeBtn(wrap);
 
     wrap.append("span")
       .attr("style", "font-size:11px;font-weight:700;color:#666;user-select:none")
@@ -447,6 +454,10 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
   visContainerSelection.selectAll(".vis-action-btn").each(function() {
     if (!activeBtnIds.has(this.id)) d3.select(this).remove();
   });
+
+  visContainerSelection
+    .style("min-height", buttonCount > 0 && isBottom ? "100%" : null)
+    .style("min-width", buttonCount > 0 && isBottom ? "100%" : null);
 
   if (buttonCount > 0) {
     visContainerSelection

@@ -465,4 +465,63 @@ describe('Per-measure % of subtotal contribution columns', () => {
     });
     expect(modelOff.getCellToolTip('North|USA|Core|CatA|P1', 'm.sales')).not.toContain('Share % of');
   });
+
+  it('positions the floating action bar via actionBarPosition (top_right default, bottom_right, bottom_left)', async () => {
+    const dims = [makeField('d.l1', 'Region'), makeField('d.l2', 'Product')];
+    const meas = [makeMeasure('m.sales', 'Sales')];
+    const rows = [
+      { 'd.l1': { value: 'North' }, 'd.l2': { value: 'A' }, 'm.sales': { value: 60 } },
+      { 'd.l1': { value: 'North' }, 'd.l2': { value: 'B' }, 'm.sales': { value: 40 } },
+    ];
+    const qr = makeResponse({ dimensions: dims, measures: meas });
+    const baseCfg = {
+      rowSubtotals: true,
+      allowContributionDepthToggle: true,
+      'contrib_pct|m.sales': true,
+    };
+
+    const el = document.createElement('div');
+    el.innerHTML = '<div id="visContainer"></div>';
+    document.body.appendChild(el);
+
+    // Default (top_right) and unknown fallback
+    const mDefault = new VisPluginTableModel(rows, qr, { ...baseCfg, actionBarPosition: 'invalid_val' });
+    expect(mDefault.getConfigOptions().actionBarPosition).toEqual(expect.objectContaining({
+      section: 'Theme',
+      default: 'top_right',
+      values: [
+        { 'Top Right': 'top_right' },
+        { 'Bottom Right': 'bottom_right' },
+        { 'Bottom Left': 'bottom_left' },
+      ],
+    }));
+    await buildReportTable({ ...baseCfg, actionBarPosition: 'invalid_val' }, mDefault, jest.fn(), jest.fn(), el, null);
+    const pill = el.querySelector('#contributionDepthControl');
+    const visContainer = el.querySelector('#visContainer');
+    expect(pill.style.top).toBe('10px');
+    expect(pill.style.bottom).toBe('');
+    expect(pill.style.right).not.toBe('');
+    expect(pill.style.left).toBe('');
+    expect(visContainer.style.minHeight).toBe('');
+
+    // Bottom Right
+    const cfgBR = { ...baseCfg, actionBarPosition: 'bottom_right' };
+    await buildReportTable(cfgBR, new VisPluginTableModel(rows, qr, cfgBR), jest.fn(), jest.fn(), el, null);
+    expect(el.querySelector('#contributionDepthControl').style.top).toBe('');
+    expect(el.querySelector('#contributionDepthControl').style.bottom).toBe('14px');
+    expect(el.querySelector('#contributionDepthControl').style.right).not.toBe('');
+    expect(el.querySelector('#contributionDepthControl').style.left).toBe('');
+    expect(visContainer.style.minHeight).toBe('100%');
+
+    // Bottom Left (re-rendered on same DOM node clears stale right/top)
+    const cfgBL = { ...baseCfg, actionBarPosition: 'bottom_left' };
+    await buildReportTable(cfgBL, new VisPluginTableModel(rows, qr, cfgBL), jest.fn(), jest.fn(), el, null);
+    expect(el.querySelector('#contributionDepthControl').style.top).toBe('');
+    expect(el.querySelector('#contributionDepthControl').style.bottom).toBe('14px');
+    expect(el.querySelector('#contributionDepthControl').style.left).not.toBe('');
+    expect(el.querySelector('#contributionDepthControl').style.right).toBe('');
+    expect(visContainer.style.minHeight).toBe('100%');
+
+    el.remove();
+  });
 });

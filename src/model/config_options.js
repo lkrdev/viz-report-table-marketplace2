@@ -74,6 +74,19 @@ export const tableModelCoreOptions = {
     default: true,
     order: 7
   },
+  actionBarPosition: {
+    section: 'Theme',
+    type: 'string',
+    display: 'select',
+    label: 'Action Bar Position',
+    values: [
+      { 'Top Right': 'top_right' },
+      { 'Bottom Right': 'bottom_right' },
+      { 'Bottom Left': 'bottom_left' },
+    ],
+    default: 'top_right',
+    order: 7.2,
+  },
   allowUserEdits: {
     section: 'Theme',
     type: 'boolean',

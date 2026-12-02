@@ -6,6 +6,7 @@ export interface VisConfig {
   headerFontSize?: number;
   showHighlight?: boolean;
   showTooltip?: boolean;
+  actionBarPosition?: string;
   freezeTableHeaders?: boolean;
   freezeColumns?: number | string;
   rowSubtotals?: boolean;
