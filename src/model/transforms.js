@@ -361,22 +361,24 @@ export function getCellToolTip (rowid, colid) {
 
   var isEstimate = false
   var measureLabel = ''
+  var hasContributionInTip = false
   var measureColumns = this.columns
     .filter(c => c.modelField.type === 'measure')
     .filter(c => c.modelField === field)
   
   measureColumns.forEach(column => {
-    if (!column.isVariance) {
+    if (!column.isVariance && !column.isContribution) {
       measureLabel = column.getHeaderCellLabelByType('field')
     }
 
     if ((!column.pivoted && !column.isRowTotal) || (column.pivot_key === focusColumn.pivot_key)) {
+      if (column.isContribution) hasContributionInTip = true
       var label = column.getHeaderCellLabelByType('field')
       var rowClass = column.id === focusColumn.id ? 'focus' : ''
       
       var cell = row.data[column.id]
-      var value = cell.rendered || cell.value
-      if (cell.html) {
+      var value = (cell?.rendered || cell?.value) ?? ''
+      if (cell?.html) {
         if (this.config && (this.config.isExtension || this.config.disableDomParser)) {
           value = String(cell.html).replace(/<[a-zA-Z/][^>]*>/g, '')
         } else {
@@ -386,7 +388,7 @@ export function getCellToolTip (rowid, colid) {
         }
       }
 
-      if (cell.cell_style.includes('estimate')) {
+      if (cell?.cell_style?.includes('estimate')) {
         isEstimate = true
       }
 
@@ -405,8 +407,25 @@ export function getCellToolTip (rowid, colid) {
     isReportedIn = measureLabel + ' reported in ' + reportInLabels[reportInSetting]
   }
 
-  if (isReportedIn || isEstimate) {
+  var contribNote = null
+  if (hasContributionInTip) {
+    var mode = this.contributionDepth
+    var hasSubtotalLevels = Boolean(this.hasSubtotals && (this.subtotalDepths || []).length > 0)
+    var depthDim = hasSubtotalLevels ? (this.subtotalActiveDims || [])[parseInt(mode, 10) - 1] : null
+    var baseLabel = (mode === 'total' && this.hasTotals) ? 'Grand Total'
+      : (mode === 'parent' && hasSubtotalLevels) ? 'Parent Subtotal'
+      : (depthDim ? (this.config['label|' + depthDim.name] || depthDim.label) : null)
+    if (baseLabel) {
+      contribNote = 'Share % of ' + String(baseLabel).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    }
+  }
+
+  if (isReportedIn || isEstimate || contribNote) {
     tipHTML += '<tr style="height:10px"></tr>' // spacer row
+  }
+
+  if (contribNote) {
+    tipHTML += '<tr><td colspan=2><span style="color:darkgrey">' + contribNote + '.</span></td></tr>'
   }
 
   if (isReportedIn) {

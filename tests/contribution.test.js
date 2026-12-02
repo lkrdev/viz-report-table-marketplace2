@@ -194,6 +194,7 @@ describe('Per-measure % of subtotal contribution columns', () => {
     expect(hiddenModel.data.find(r => r.id === 'North|USA|A').data[contribId].rendered).toBe('');
     // Config options still retain active dimension levels when subtotals are temporarily hidden
     expect(hiddenModel.getConfigOptions().contributionDepth.values).toEqual([
+      { 'Off': 'off' },
       { 'Grand Total': 'total' },
       { 'Parent Subtotal': 'parent' },
       { Region: '1' },
@@ -232,11 +233,13 @@ describe('Per-measure % of subtotal contribution columns', () => {
     const opts = model.getConfigOptions();
     expect(opts.allowContributionDepthToggle.hidden).toBe(false);
     expect(opts.contributionDepth.values).toEqual([
+      { 'Off': 'off' },
       { 'Grand Total': 'total' },
       { 'Parent Subtotal': 'parent' },
       { Cluster: '1' },
     ]);
     expect(opts['contrib_pct|m.sales'].label).toBe('Share %');
+    expect(opts['contrib_pct|m.sales'].display_size).toBe('half');
 
     // Dragging m.sales (slot 0) past m.units (slot 10) moves its contribution columns with it
     const orderSpy = jest.fn();
@@ -280,10 +283,14 @@ describe('Per-measure % of subtotal contribution columns', () => {
     const mOn = new VisPluginTableModel(rows, qr, cfgOn);
     await buildReportTable(cfgOn, mOn, jest.fn(), updateConfigSpy, elOn, null);
 
+    const controlEl = elOn.querySelector('#contributionDepthControl');
+    expect(controlEl.getAttribute('title')).toContain('Share %');
+    expect(controlEl.getAttribute('title')).toContain('Off');
     const selectEl = elOn.querySelector('#contributionDepthSelect');
     expect(selectEl).not.toBeNull();
     const optPairs = Array.from(selectEl.options).map(o => [o.value, o.textContent]);
     expect(optPairs).toEqual([
+      ['off', 'Off'],
       ['parent', 'Parent Subtotal'],
       ['1', 'Cluster'],
       ['2', 'Country'],
@@ -302,5 +309,160 @@ describe('Per-measure % of subtotal contribution columns', () => {
     expect(excelHtml).toContain('25.0%');
 
     elOn.remove();
+  });
+
+  it('supports Off mode while keeping the hover picker reachable, including on flat tables with Grand Total', async () => {
+    const dims = [makeField('d.l1', 'Region'), makeField('d.l2', 'Product')];
+    const meas = [makeMeasure('m.sales', 'Sales')];
+    const rows = [
+      { 'd.l1': { value: 'North' }, 'd.l2': { value: 'A' }, 'm.sales': { value: 60 } },
+      { 'd.l1': { value: 'North' }, 'd.l2': { value: 'B' }, 'm.sales': { value: 40 } },
+    ];
+    const qr = makeResponse({ dimensions: dims, measures: meas, totals_data: { 'm.sales': { value: 100 } } });
+
+    const el = document.createElement('div');
+    el.innerHTML = '<div id="visContainer"></div>';
+    document.body.appendChild(el);
+    const cfgOff = {
+      rowSubtotals: true,
+      allowContributionDepthToggle: true,
+      contributionDepth: 'off',
+      'contrib_pct|m.sales': true,
+    };
+    const updateSpy = jest.fn();
+    const mOff = new VisPluginTableModel(rows, qr, cfgOff);
+    expect(mOff.hasContributionColumns).toBe(true);
+    expect(mOff.contributionDepth).toBe('off');
+    expect(mOff.getColumnById(contribId).id).toBeUndefined();
+    await buildReportTable(cfgOff, mOff, jest.fn(), updateSpy, el, null);
+    const selectOff = el.querySelector('#contributionDepthSelect');
+    expect(selectOff).not.toBeNull();
+    expect(selectOff.value).toBe('off');
+    selectOff.value = '1';
+    selectOff.dispatchEvent(new Event('change'));
+    expect(updateSpy).toHaveBeenCalledWith({ contributionDepth: '1' });
+
+    // Flat table with Grand Total keeps picker reachable with Off + Grand Total
+    const cfgFlat = {
+      rowSubtotals: false,
+      allowContributionDepthToggle: true,
+      contributionDepth: '1', // stale subtotal depth falls back to total
+      'contrib_pct|m.sales': true,
+    };
+    const mFlat = new VisPluginTableModel(rows, qr, cfgFlat);
+    expect(mFlat.contributionDepth).toBe('total');
+    expect(mFlat.getConfigOptions().allowContributionDepthToggle.hidden).toBe(false);
+    expect(mFlat.data.find(r => r.id === 'North|A').data[contribId].rendered).toBe('60.0%');
+    await buildReportTable(cfgFlat, mFlat, jest.fn(), jest.fn(), el, null);
+    const flatOpts = Array.from(el.querySelector('#contributionDepthSelect').options).map(o => [o.value, o.textContent]);
+    expect(flatOpts).toEqual([['off', 'Off'], ['total', 'Grand Total']]);
+    expect(el.querySelector('#contributionDepthSelect').value).toBe('total');
+    el.remove();
+  });
+
+  it('clamps stale numeric contributionDepth when dynamic parameters shrink active levels via hideNullDimensionCols', () => {
+    // 5-dim query where dynamic parameters set L4/L5 to NULL (3 active dims -> subtotal depths [1, 2])
+    const dynDims = [
+      makeField('d.l1', 'Channel'),
+      makeField('d.l2', 'Country'),
+      makeField('d.l3', 'Category'),
+      makeField('d.l4', 'None'),
+      makeField('d.l5', 'None'),
+    ];
+    const meas = [makeMeasure('m.sales', 'Sales')];
+    const rows3Active = [
+      { 'd.l1': { value: 'Retail' }, 'd.l2': { value: 'USA' }, 'd.l3': { value: 'Tops' }, 'd.l4': { value: null }, 'd.l5': { value: null }, 'm.sales': { value: 75 } },
+      { 'd.l1': { value: 'Retail' }, 'd.l2': { value: 'USA' }, 'd.l3': { value: 'Bottoms' }, 'd.l4': { value: null }, 'd.l5': { value: null }, 'm.sales': { value: 25 } },
+    ];
+    const qr3 = makeResponse({ dimensions: dynDims, measures: meas, totals_data: { 'm.sales': { value: 200 } } });
+    const mClamped = new VisPluginTableModel(rows3Active, qr3, {
+      rowSubtotals: true,
+      hideNullDimensionCols: true,
+      contributionDepth: '3',
+      'contrib_pct|m.sales': true,
+    });
+    expect(mClamped.subtotalDepths).toEqual([1, 2]);
+    expect(mClamped.contributionDepth).toBe('2');
+    expect(mClamped.data.find(r => r.type === 'line_item' && r.data['d.l3']?.value === 'Tops').data[contribId].rendered).toBe('75.0%');
+    expect(mClamped.getConfigOptions().contributionDepth.values).toEqual([
+      { 'Off': 'off' },
+      { 'Grand Total': 'total' },
+      { 'Parent Subtotal': 'parent' },
+      { Channel: '1' },
+      { Country: '2' },
+    ]);
+
+    // When all but 1 dynamic level are NULL (no subtotals left), fall back to Grand Total
+    const rows1Active = [
+      { 'd.l1': { value: 'Retail' }, 'd.l2': { value: null }, 'd.l3': { value: null }, 'd.l4': { value: null }, 'd.l5': { value: null }, 'm.sales': { value: 75 } },
+      { 'd.l1': { value: 'Online' }, 'd.l2': { value: null }, 'd.l3': { value: null }, 'd.l4': { value: null }, 'd.l5': { value: null }, 'm.sales': { value: 125 } },
+    ];
+    const mSingle = new VisPluginTableModel(rows1Active, qr3, {
+      rowSubtotals: true,
+      hideNullDimensionCols: true,
+      contributionDepth: '3',
+      'contrib_pct|m.sales': true,
+    });
+    expect(mSingle.subtotalDepths).toEqual([]);
+    expect(mSingle.contributionDepth).toBe('total');
+    expect(mSingle.data.find(r => r.type === 'line_item' && r.data['d.l1']?.value === 'Retail').data[contribId].rendered).toBe('37.5%');
+    expect(mSingle.getConfigOptions().contributionDepth.values).toEqual([
+      { 'Off': 'off' },
+      { 'Grand Total': 'total' },
+    ]);
+
+    const mSingleParent = new VisPluginTableModel(rows1Active, qr3, {
+      rowSubtotals: true,
+      hideNullDimensionCols: true,
+      contributionDepth: 'parent',
+      'contrib_pct|m.sales': true,
+    });
+    expect(mSingleParent.contributionDepth).toBe('total');
+    expect(mSingleParent.data.find(r => r.type === 'line_item' && r.data['d.l1']?.value === 'Retail').data[contribId].rendered).toBe('37.5%');
+  });
+
+  it('shows escaped Share % denominator footer in cell tooltips and omits it when Share % is off or disabled', () => {
+    const model = new VisPluginTableModel(rows5, qr5WithSqlSubtotals(), {
+      rowSubtotals: true,
+      contributionDepth: '1',
+      'label|d.l1': 'A & B <Top>',
+      'reportIn|m.sales': '1000',
+      'contrib_pct|m.sales': true,
+      'contrib_pct|m.margin': false,
+    });
+    const tipSales = model.getCellToolTip('North|USA|Core|CatA|P1', contribId);
+    expect(tipSales).toContain('Share % of A &amp; B &lt;Top&gt;.');
+    expect(tipSales).toContain('Sales reported in 000s.');
+    expect(tipSales).not.toContain('Sales % reported in 000s.');
+
+    // Blank above-base cells should not render literal "null" in tooltip
+    const tipTotal = model.getCellToolTip('Total', contribId);
+    expect(tipTotal).not.toContain('null');
+
+    // Measure without Share % enabled has no Share % footer
+    const tipMargin = model.getCellToolTip('North|USA|Core|CatA|P1', 'm.margin');
+    expect(tipMargin).not.toContain('Share % of');
+
+    // Parent Subtotal & Grand Total footers
+    const modelParent = new VisPluginTableModel(rows5, qr5WithSqlSubtotals(), {
+      rowSubtotals: true,
+      contributionDepth: 'parent',
+      'contrib_pct|m.sales': true,
+    });
+    expect(modelParent.getCellToolTip('North|USA|Core|CatA|P1', contribId)).toContain('Share % of Parent Subtotal.');
+
+    const modelTotal = new VisPluginTableModel(rows5, qr5WithSqlSubtotals(), {
+      rowSubtotals: false,
+      contributionDepth: 'total',
+      'contrib_pct|m.sales': true,
+    });
+    expect(modelTotal.getCellToolTip('North|USA|Core|CatA|P1', contribId)).toContain('Share % of Grand Total.');
+
+    const modelOff = new VisPluginTableModel(rows5, qr5WithSqlSubtotals(), {
+      rowSubtotals: true,
+      contributionDepth: 'off',
+      'contrib_pct|m.sales': true,
+    });
+    expect(modelOff.getCellToolTip('North|USA|Core|CatA|P1', 'm.sales')).not.toContain('Share % of');
   });
 });

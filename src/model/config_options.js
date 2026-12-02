@@ -403,35 +403,39 @@ export function getConfigOptions() {
     order: 2.2,
   }
 
-  const contribution_options = [{ 'Grand Total': 'total' }]
+  const contribution_options = [{ 'Off': 'off' }, { 'Grand Total': 'total' }]
   if (this.config.rowSubtotals && this.dimensions.length > 1) {
-    contribution_options.push({ 'Parent Subtotal': 'parent' })
     const activeDims = (this.subtotalActiveDims && this.subtotalActiveDims.length > 0)
       ? this.subtotalActiveDims
       : this.dimensions.filter(d => !d.isNull && !this.config['hide|' + d.name] && this.config['style|' + d.name] !== 'hide')
-    const depthsForOptions = (this.subtotalDepths && this.subtotalDepths.length > 0)
-      ? this.subtotalDepths
-      : Array.from({ length: Math.max(0, activeDims.length - 1) }, (_, idx) => idx + 1)
-    depthsForOptions.forEach(depth => {
-      const dim = activeDims[depth - 1]
-      if (dim) {
-        const opt = {}
-        opt[this.config['label|' + dim.name] || dim.label] = String(depth)
-        contribution_options.push(opt)
-      }
-    })
+    if (activeDims.length > 1) {
+      contribution_options.push({ 'Parent Subtotal': 'parent' })
+      const depthsForOptions = (this.subtotalDepths && this.subtotalDepths.length > 0)
+        ? this.subtotalDepths
+        : Array.from({ length: activeDims.length - 1 }, (_, idx) => idx + 1)
+      depthsForOptions.forEach(depth => {
+        const dim = activeDims[depth - 1]
+        if (dim) {
+          const opt = {}
+          opt[this.config['label|' + dim.name] || dim.label] = String(depth)
+          contribution_options.push(opt)
+        }
+      })
+    }
   }
+  const hideContributionOptions = hideSubtotalOptions && !this.hasTotals
   newOptions['contributionDepth'] = {
     section: "Table",
     type: "string",
     label: "Contribution Level",
     display: "select",
     values: contribution_options,
-    hidden: !this.config.rowSubtotals && !this.hasTotals,
+    hidden: hideContributionOptions,
     default: this.config.rowSubtotals ? "1" : "total",
     order: 2.25,
   }
-  ;['allowSubtotalToggle', 'allowContributionDepthToggle', 'subtotalStyle', 'subtotalsOnTop', 'genericLabelForSubtotals', 'arrowStyle', 'startFolded'].forEach(k => { newOptions[k].hidden = hideSubtotalOptions })
+  newOptions['allowContributionDepthToggle'].hidden = hideContributionOptions
+  ;['allowSubtotalToggle', 'subtotalStyle', 'subtotalsOnTop', 'genericLabelForSubtotals', 'arrowStyle', 'startFolded'].forEach(k => { newOptions[k].hidden = hideSubtotalOptions })
 
   this.measures.forEach((measure, i) => {
     newOptions['label|' + measure.name] = {
@@ -561,7 +565,7 @@ export function getConfigOptions() {
       section: 'Measures',
       type: 'boolean',
       label: 'Share %',
-      display_size: 'third',
+      display_size: 'half',
       default: false,
       order: 100 + i * 10 + 9,
     }
