@@ -377,8 +377,8 @@ export function getCellToolTip (rowid, colid) {
       var rowClass = column.id === focusColumn.id ? 'focus' : ''
       
       var cell = row.data[column.id]
-      var value = (cell.rendered || cell.value) ?? ''
-      if (cell.html) {
+      var value = (cell?.rendered || cell?.value) ?? ''
+      if (cell?.html) {
         if (this.config && (this.config.isExtension || this.config.disableDomParser)) {
           value = String(cell.html).replace(/<[a-zA-Z/][^>]*>/g, '')
         } else {
@@ -388,7 +388,7 @@ export function getCellToolTip (rowid, colid) {
         }
       }
 
-      if (cell.cell_style.includes('estimate')) {
+      if (cell?.cell_style?.includes('estimate')) {
         isEstimate = true
       }
 
