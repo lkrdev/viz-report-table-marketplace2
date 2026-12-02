@@ -379,14 +379,20 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
     ]);
   }
 
-  if (config.allowContributionDepthToggle && dataTable.hasContributionColumns && dataTable.hasSubtotals) {
+  const hasSubtotalLevels = Boolean(dataTable.hasSubtotals && (dataTable.subtotalDepths || []).length > 0);
+  const canShowContributionPicker = hasSubtotalLevels || (dataTable.hasTotals && !(config.allowSubtotalToggle && config.hideSubtotals));
+  if (config.allowContributionDepthToggle && dataTable.hasContributionColumns && canShowContributionPicker) {
     const controlId = "contributionDepthControl";
     activeBtnIds.add(controlId);
     let wrap = visContainerSelection.select("#" + controlId);
     if (wrap.empty()) {
       wrap = visContainerSelection.append("div");
     }
-    wrap.attr("class", "vis-action-btn").attr("id", controlId).attr("title", "Contribution base level").text("");
+    wrap
+      .attr("class", "vis-action-btn")
+      .attr("id", controlId)
+      .attr("title", "Share % base level — sets the denominator for Share % columns.\nChoose Grand Total, Parent Subtotal, a dimension level, or Off to hide Share %.")
+      .text("");
     Object.entries({
       ...baseActionBtnStyle,
       "width": "auto",
@@ -402,19 +408,21 @@ export function renderFloatingActionBar(element, config, dataTable, callbacks = 
       .attr("style", "font-size:11px;font-weight:700;color:#666;user-select:none")
       .text("%");
 
-    const options = [];
+    const options = [{ label: "Off", value: "off" }];
     if (dataTable.hasTotals) options.push({ label: "Grand Total", value: "total" });
-    options.push({ label: "Parent Subtotal", value: "parent" });
-    (dataTable.subtotalDepths || []).forEach(depth => {
-      const dim = (dataTable.subtotalActiveDims || [])[depth - 1];
-      if (dim) {
-        options.push({ label: config["label|" + dim.name] || dim.label, value: String(depth) });
-      }
-    });
+    if (hasSubtotalLevels) {
+      options.push({ label: "Parent Subtotal", value: "parent" });
+      (dataTable.subtotalDepths || []).forEach(depth => {
+        const dim = (dataTable.subtotalActiveDims || [])[depth - 1];
+        if (dim) {
+          options.push({ label: config["label|" + dim.name] || dim.label, value: String(depth) });
+        }
+      });
+    }
 
     const selectEl = wrap.append("select")
       .attr("id", "contributionDepthSelect")
-      .attr("aria-label", "Contribution base level")
+      .attr("aria-label", "Share % base level")
       .attr("style", "appearance:none;-webkit-appearance:none;background:transparent;border:none;outline:none;color:#333;font-size:12px;font-weight:500;font-family:Open Sans,Helvetica,Arial,sans-serif;padding-right:14px;cursor:pointer;max-width:145px;text-overflow:ellipsis");
 
     options.forEach(opt => {

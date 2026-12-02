@@ -831,14 +831,28 @@ export function addContributionColumns () {
   if (baseCols.length === 0) return
 
   const depths = this.subtotalDepths || []
+  const hasSubtotalLevels = Boolean(this.hasSubtotals && depths.length > 0)
   const rawDepth = this.config.contributionDepth
-  const mode = (rawDepth !== undefined && rawDepth !== null && rawDepth !== '')
+  let mode = (rawDepth !== undefined && rawDepth !== null && rawDepth !== '')
     ? String(rawDepth)
-    : (this.hasSubtotals && depths.length > 0 ? String(depths[0]) : 'total')
-  this.contributionDepth = mode
-  const targetDepth = (mode === 'total' || mode === 'parent') ? null : parseInt(mode, 10)
-  const targetDepthIdx = targetDepth !== null ? depths.indexOf(targetDepth) : -1
+    : (hasSubtotalLevels ? String(depths[0]) : 'total')
+  if (mode === 'off') {
+    this.hasContributionColumns = true
+    this.contributionDepth = 'off'
+    return
+  }
+
   const totalsRow = this.data.find(r => r.type === 'total') || null
+  if (mode !== 'total' && !hasSubtotalLevels && !(this.config.allowSubtotalToggle && this.config.hideSubtotals) && totalsRow) {
+    mode = 'total'
+  }
+  let targetDepth = (mode === 'total' || mode === 'parent') ? null : parseInt(mode, 10)
+  if (hasSubtotalLevels && targetDepth !== null && !depths.includes(targetDepth)) {
+    targetDepth = depths.filter(d => d <= targetDepth).pop() ?? depths[0]
+    mode = String(targetDepth)
+  }
+  this.contributionDepth = mode
+  const targetDepthIdx = targetDepth !== null ? depths.indexOf(targetDepth) : -1
 
   const findAncestorSubtotal = (row, startDepthIdx) => {
     for (let d = startDepthIdx; d >= 0; d--) {
@@ -858,7 +872,7 @@ export function addContributionColumns () {
     }
 
     if (mode === 'total') return ratioOf(totalsRow)
-    if (!this.hasSubtotals || depths.length === 0) return null
+    if (!hasSubtotalLevels) return null
 
     if (mode === 'parent') {
       if (row.type === 'total') return val !== 0 ? 1 : null
